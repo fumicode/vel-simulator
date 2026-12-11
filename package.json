@@ -1,0 +1,16 @@
+{
+  "name": "vel-simulator",
+  "version": "0.1.0",
+  "description": "汎用VEL理論（SEV Loop）の動的構造体を三次元の振動子としてシミュレーションする",
+  "type": "module",
+  "main": "sev-model.js",
+  "scripts": {
+    "demo": "node run-model.mjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fumicode/vel-simulator.git"
+  }
+}

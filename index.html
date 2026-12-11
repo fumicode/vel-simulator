@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEV Loop シミュレータ</title>
+<meta name="claude:search" content="汎用VEL理論（SEV Loop）の動的構造体を、三次元空間で振動する点としてシミュレーションするページ。点の振動が磁気双極子のような場として遅れて伝わり、影響・支配・結び付き・対立・構造生成が現れる。視点を回し、構造体を選んで通過性や硬さを変え、関係の変化を観察できる。結合振動子・同期・3D物理シミュレーションの一種。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 観測装置。静かで精密、数値は控えめに
+   IDEA: 天体観測の図版（atlas plate）— 深い海色の空間に、振動する点と伝わる波面
+   PICTURE: 3D 空間そのもの。境界の球、振動する点、軌跡、関係の線、広がる波面
+   COLOUR and TYPE: 深海 #0a2540 / 空色 #8fd3ff / 白 / 信号ピンク #ff5c8a、Hanken Grotesk
+   LAYOUT: 左に大きな観測窓、右に計器パネル。狭い画面では縦に積む */
+:root{color-scheme:dark;--sea:#0a2540;--sea2:#0f3157;--line:#1d4672;--sky:#8fd3ff;--ink:#eef6ff;--dim:#9bb6cf;--pink:#ff5c8a;--orange:#ffa05c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font:inherit;color:inherit}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:100vh}
+.stage{position:relative;min-height:62vh;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.hud{position:absolute;left:16px;top:14px;pointer-events:none}
+.hud h1{font-size:clamp(22px,3vw,34px);font-weight:300;line-height:1.05;margin:0}
+.hud p{margin:4px 0 0;color:var(--dim);font-size:13px;max-width:36em}
+.tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;font-size:12px;color:var(--ink);transform:translate(-50%,-160%);white-space:nowrap;text-shadow:0 1px 3px #000a}
+.tag.sel{color:var(--sky);font-weight:600}
+.clock{position:absolute;right:14px;bottom:12px;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.legend{position:absolute;left:16px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);max-width:calc(100% - 140px)}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+@media(max-width:900px){.app{grid-template-columns:1fr}.stage{min-height:64vh}}
+</style>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="tags" id="tags"></div>
+    <div class="hud">
+      <h1>SEV Loop シミュレータ</h1>
+      <p id="presetNote">動的構造体を、境界の中で振動する点として観測する。</p>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--sky)"></i>影響</span>
+      <span><i style="background:#5f86a8"></i>偏り</span>
+      <span><i style="background:var(--pink)"></i>支配</span>
+      <span><i style="background:#fff"></i>結び付き</span>
+      <span><i style="background:var(--orange)"></i>対立</span>
+    </div>
+    <div class="clock" id="clock">t = 0.0 s</div>
+  </section>
+
+<style>
+.panel{background:var(--sea2);border-left:1px solid var(--line);padding:16px 18px 28px;display:flex;flex-direction:column;gap:18px;max-height:100vh;overflow-y:auto}
+@media(max-width:900px){.panel{border-left:0;border-top:1px solid var(--line);max-height:none}}
+.panel h2{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 8px;letter-spacing:.02em}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#14406c;cursor:pointer}
+.btn:hover{background:#1a4c80}.btn.primary{background:var(--sky);color:var(--sea);border-color:var(--sky);font-weight:600}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#0c2a4a;padding:0 10px;flex:1;font-size:16px}
+.slider{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.slider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+input[type=range]{width:100%;accent-color:var(--sky);height:28px}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.meter .bar{height:6px;background:#0a2440;border-radius:3px;overflow:hidden}
+.meter .bar b{display:block;height:100%;background:var(--sky);width:0}
+.meter span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.scope{position:relative;height:110px;background:#08203a;border-radius:8px}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.list{font-size:13px;display:grid;gap:2px}
+.list div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #1a416b}
+.list .st{white-space:nowrap}
+.log{font-size:12px;color:var(--dim);display:grid;gap:1px;max-height:180px;overflow-y:auto;font-variant-numeric:tabular-nums}
+.empty{color:var(--dim);font-size:13px}
+details{font-size:13px;color:var(--dim)}
+details summary{cursor:pointer;color:var(--ink);min-height:32px}
+details dl{display:grid;grid-template-columns:5.5em 1fr;gap:4px 10px;margin:8px 0}
+details dt{color:var(--ink)}details dd{margin:0}
+</style>
+  <aside class="panel">
+    <div>
+      <h2>場面</h2>
+      <div class="row">
+        <select id="preset" aria-label="プリセット"></select>
+        <button class="btn" id="rebuild">作り直す</button>
+      </div>
+      <div id="presetOpts"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="play">一時停止</button>
+        <button class="btn" id="add">S を追加</button>
+        <button class="btn" id="waves" aria-pressed="true">波面 表示中</button>
+      </div>
+      <div class="slider"><label for="speed">再生速度</label><input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="speedOut">1×</output></div>
+    </div>
+
+    <div>
+      <h2>場（全体のパラメータ）</h2>
+      <div id="globals"></div>
+    </div>
+
+    <div>
+      <h2 id="selTitle">選択中の S</h2>
+      <div id="inspector"><p class="empty">観測窓で S（点か境界）をクリックすると、ここに内部の状態が出ます。</p></div>
+      <div class="scope" style="margin-top:8px"><canvas id="scope"></canvas></div>
+      <p class="empty" style="margin:4px 0 0" id="scopeNote">振動軸 V 方向の変位（選択中の S と、最も交換の大きい相手）</p>
+    </div>
+
+    <div>
+      <h2>関係</h2>
+      <div class="list" id="relations"></div>
+    </div>
+
+    <div>
+      <h2>出来事</h2>
+      <div class="log" id="log"></div>
+    </div>
+
+    <details>
+      <summary>理論との対応</summary>
+      <dl>
+        <dt>S</dt><dd>境界（球）の中で振動する点。境界の外へは出られない。</dd>
+        <dt>E</dt><dd>振動のエネルギー。自己駆動で動的平衡 Eeq に戻ろうとする（L＝ループ）。</dd>
+        <dt>V</dt><dd>振動の軸。受けた場の軸へ寄るが、硬さ（V の定まり）が大きいほど動きにくい。</dd>
+        <dt>E1 / E2</dt><dd>揺れ＝E の変化率、切り替え＝V の向きの変化率。どちらも連続量。</dd>
+        <dt>伝播</dt><dd>振動する点を振動する磁気双極子とみなし、その場が速さ c で遅れて届く。</dd>
+        <dt>通過性</dt><dd>境界の開き。出す側（out）と通す側（in）を別に持つ。</dd>
+        <dt>自律</dt><dd>自分の固有周期を保っている度合い。上書きされると下がる。</dd>
+        <dt>影響</dt><dd>交換が互いに届き、釣り合っている。</dd>
+        <dt>偏り / 支配</dt><dd>交換が一方に偏る。相手の V を変える圧力がある、または相手の周期を上書きしていれば支配。</dd>
+        <dt>結び付き</dt><dd>自律を保ったまま、釣り合った交換が安定して続いた関係。</dd>
+        <dt>構造生成</dt><dd>結び付きでつながった S の集まりを、それらを内包する複合 S（白い大きな境界）とみなす。ほどけると元に戻る。</dd>
+        <dt>暴発ほか</dt><dd>圧力が容量を超えると暴発。受けた側は反発（反転・押し返し）、余力がなければ反撃。向き合うと対立。</dd>
+      </dl>
+      <p>記事には数式がないため、この対応はシミュレーションのための一つの解釈です。</p>
+    </details>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="./view.js"></script>
+</body>
+</html>
