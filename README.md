@@ -12,6 +12,8 @@
 
 ## 動かし方
 
+Web 版は Vercel にデプロイしている（`main` への push で自動デプロイ。設定は `vercel.json`、ビルドなしの静的配信）。
+
 ```sh
 # モデル単体（Node 18 以降）
 node run-model.mjs pendulum 40 0     # 結合振り子、非対称度 0
