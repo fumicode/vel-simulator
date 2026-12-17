@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEV Loop モデル図</title>
+<meta name="claude:search" content="SEV Loop シミュレータのモデル（sev-model.js）を図で説明するページ。一つの動的構造体 S の内部、遅延双極子場による伝播、1 ステップの処理順、関係の判定、暴発から対立までの流れ、複合S の生成を SVG で描く。冒頭の S は動いていて、外の場や V の硬さを変えて試せる。深い海色の地に空色とピンクの線で描いた解説図。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#0a2540;--sea2:#0f3157;--line:#1d4672;--sky:#8fd3ff;--ink:#eef6ff;--dim:#9bb6cf;--pink:#ff5c8a;--orange:#ffa05c;--lean:#7fa3c4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.6 "Hanken Grotesk","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.alt{background:var(--sea2)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,52px);font-weight:300;line-height:1.05;margin:0 0 10px}
+h2{font-size:clamp(24px,3vw,32px);font-weight:300;line-height:1.15;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--dim);font-size:17px}
+code,.eq{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px}
+code{color:var(--sky);overflow-wrap:anywhere}
+nav{display:flex;gap:6px 18px;overflow-x:auto;padding-top:14px;font-size:14px}
+nav a{flex:none;color:var(--sky);text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:24px}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto;color:var(--ink);font-family:inherit}
+svg text{fill:currentColor;font-size:13px}
+svg .dim{fill:var(--dim)}
+svg .sm{font-size:12px}
+svg .big{font-size:16px;font-weight:600}
+.fig{overflow-x:auto;margin:18px 0 0}
+.fig svg{min-width:640px}
+figure{margin:0}
+figcaption{color:var(--dim);font-size:14px;margin-top:10px;max-width:80ch}
+.eqbox{background:var(--sea2);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.eqbox .eq{display:block;font-size:clamp(14px,1.6vw,17px);color:var(--ink);margin-bottom:12px;overflow-wrap:anywhere}
+.terms{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0}
+.terms dt{font-family:ui-monospace,Menlo,monospace;color:var(--sky)}
+.terms dd{margin:0;color:var(--dim)}
+.ctl{display:grid;gap:10px;margin-top:16px}
+.ctl label{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;align-items:center;gap:10px;font-size:14px}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--sky);height:32px}
+button{font:inherit;color:var(--sea);background:var(--sky);border:0;border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:600}
+button[aria-pressed=true]{background:var(--pink);color:#fff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.read div{background:var(--sea2);border-radius:8px;padding:8px 10px}
+.read b{display:block;font-size:22px;font-weight:400;font-variant-numeric:tabular-nums}
+.read span{font-size:13px;color:var(--dim)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+.note{font-size:14px;color:var(--dim)}
+ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}
+li{margin-bottom:4px}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <h1>SEV Loop モデル図</h1>
+    <p class="lead">動的構造体 S は「境界の中で振動する点」。点の揺れが磁気双極子の場として遅れて届き、交換の偏りと圧力から影響・支配・結び付き・対立・構造生成が現れる。<code>sev-model.js</code> が実際にやっていることを、上から順に図にしました。</p>
+    <nav class="scroll" aria-label="節">
+      <a href="#s">1つの S</a><a href="#prop">伝播</a><a href="#step">1ステップ</a><a href="#rel">関係の判定</a><a href="#burst">暴発と対立</a><a href="#comp">構造生成</a><a href="#code">コードの構成</a>
+    </nav>
+
+    <div class="hero" id="s">
+      <figure>
+        <svg id="anat" viewBox="0 0 520 440" role="img" aria-label="一つの S：境界の球の中で、点が振動軸 V に沿って振動している。外から場が来ると V がその軸へ回り、V に垂直な成分が圧力として溜まる。">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+            <radialGradient id="glow"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".9"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="260" cy="220" r="170" fill="#0f3157" stroke="#8fd3ff" stroke-opacity=".5" stroke-width="1.5"/>
+          <text x="400" y="66" class="dim">境界（radius）</text>
+          <!-- openIn / openOut -->
+          <g stroke="#8fd3ff" stroke-width="1.5" fill="none">
+            <line x1="40" y1="300" x2="92" y2="282" marker-end="url(#ah)"/>
+            <line x1="430" y1="300" x2="486" y2="320" marker-end="url(#ah)"/>
+          </g>
+          <text x="18" y="326" class="sm dim">openIn（内へ通す）</text>
+          <text x="388" y="346" class="sm dim">openOut（外へ出す）</text>
+          <!-- incoming field -->
+          <g id="fieldG" opacity="0">
+            <line id="fieldLn" x1="0" y1="0" x2="0" y2="0" stroke="#ffa05c" stroke-width="3" marker-end="url(#ah)"/>
+            <text id="fieldTx" x="0" y="0" style="fill:#ffa05c">外からの場の軸</text>
+          </g>
+          <!-- V axis -->
+          <line id="vax" x1="260" y1="30" x2="260" y2="410" stroke="#eef6ff" stroke-opacity=".55" stroke-dasharray="5 6"/>
+          <text id="vtx" x="268" y="44" class="big">V</text>
+          <g id="ticks" stroke="#eef6ff" stroke-width="2"></g>
+          <text id="eqtx" x="0" y="0" class="sm dim">平衡振幅</text>
+          <circle cx="260" cy="220" r="3.5" fill="#9bb6cf"/>
+          <text x="232" y="244" class="sm dim">中心</text>
+          <line id="xvec" x1="260" y1="220" x2="260" y2="220" stroke="#ff5c8a" stroke-width="2" marker-end="url(#ah)"/>
+          <text id="xtx" x="0" y="0" style="fill:#ff5c8a" class="big">x</text>
+          <circle id="halo" cx="260" cy="220" r="26" fill="url(#glow)"/>
+          <circle id="pt" cx="260" cy="220" r="8" fill="#eef6ff"/>
+          <text id="burstTx" x="260" y="24" text-anchor="middle" class="big" style="fill:#ff5c8a" opacity="0">暴発</text>
+        </svg>
+        <figcaption>点は V に沿って固有振動数で揺れ続ける（ループ L）。外から場を当てると V がその軸へ回り、回り切るまでの「ずれ」が圧力として溜まる。圧力が容量を超えると暴発し、点は強く揺れ、そのあと自己駆動で平衡に戻る。</figcaption>
+      </figure>
+
+      <div>
+        <h2>点の運動方程式</h2>
+        <div class="eqbox">
+          <span class="eq">a = −ω₀²x + μ(1 − E/Eeq)v − γ⊥v⊥ + a_ext (+ 壁)</span>
+          <dl class="terms">
+            <dt>−ω₀²x</dt><dd>固有振動数 <code>freq</code> の復元力</dd>
+            <dt>μ(1−E/Eeq)v</dt><dd>自己駆動。E を動的平衡 Eeq に戻す（自律の源）</dd>
+            <dt>−γ⊥v⊥</dt><dd>V に垂直な速度を減衰。振動を V 上に保つ</dd>
+            <dt>a_ext</dt><dd>相手から届いた場（次の節）</dd>
+            <dt>壁</dt><dd>|x| が radius を超えると押し戻す</dd>
+          </dl>
+        </div>
+        <div class="ctl">
+          <button id="fieldBtn" type="button" aria-pressed="false">外の場を当てる</button>
+          <label for="rig">V の硬さ <input id="rig" type="range" min="0.5" max="8" step="0.5" value="1"><output id="rigOut">1</output></label>
+          <label for="cap">圧力の容量 <input id="cap" type="range" min="1" max="10" step="0.5" value="4"><output id="capOut">4</output></label>
+        </div>
+        <div class="read">
+          <div><b id="rE">1.00</b><span>E / Eeq</span></div>
+          <div><b id="rE2">0.00</b><span>E2 切り替え（rad/s）</span></div>
+          <div><b id="rP">0.0</b><span>圧力</span></div>
+        </div>
+        <p class="note" style="margin-top:10px">この図だけは 2D の簡易版。硬さを上げると V が回りにくく、そのぶん圧力が溜まって暴発しやすい。</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band alt" id="prop">
+  <div class="wrap">
+    <h2>伝播：揺れは双極子場として遅れて届く</h2>
+    <p>各 S は自分の揺れ <code>m = openOut·x·(1+burst)</code> を 8 秒分の履歴に書き込む。相手には距離 r を速さ c で割った分だけ昔の m が届く。8 秒より遠い相手には何も届かない。</p>
+    <figure class="fig">
+      <svg viewBox="0 0 960 330" role="img" aria-label="A の揺れ m が履歴に積まれ、距離 r / c だけ遅れて双極子場 B として B に届き、openIn を掛けた加速度になる。届いた量から交換量 flux と圧力 push を測る。">
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <circle cx="150" cy="150" r="88" fill="#0a2540" stroke="#8fd3ff" stroke-opacity=".5"/>
+        <line x1="150" y1="72" x2="150" y2="228" stroke="#eef6ff" stroke-opacity=".5" stroke-dasharray="4 5"/>
+        <circle cx="150" cy="112" r="7" fill="#eef6ff"/>
+        <text x="150" y="40" text-anchor="middle" class="big">A（出す側）</text>
+        <text x="162" y="100" class="sm" style="fill:#ff5c8a">m = openOut·x</text>
+        <g stroke="#8fd3ff" fill="none" stroke-width="1.5">
+          <path d="M290 90 Q312 150 290 210" stroke-opacity=".9"/>
+          <path d="M370 80 Q396 150 370 220" stroke-opacity=".65"/>
+          <path d="M450 70 Q480 150 450 230" stroke-opacity=".45"/>
+          <path d="M530 62 Q562 150 530 238" stroke-opacity=".3"/>
+        </g>
+        <line x1="248" y1="150" x2="680" y2="150" stroke="#eef6ff" stroke-width="1.5" marker-end="url(#ah2)"/>
+        <text x="464" y="140" text-anchor="middle">距離 r、r / c 秒遅れて届く</text>
+        <text x="464" y="276" text-anchor="middle" class="sm">B = (3(m·r̂)r̂ − m) / (r² + ε²)^1.5</text>
+        <text x="464" y="296" text-anchor="middle" class="sm dim">磁気双極子の場の形。ε = softening で近距離の発散を抑える</text>
+        <circle cx="790" cy="150" r="88" fill="#0a2540" stroke="#8fd3ff" stroke-opacity=".5"/>
+        <line x1="745" y1="85" x2="835" y2="215" stroke="#eef6ff" stroke-opacity=".5" stroke-dasharray="4 5"/>
+        <circle cx="812" cy="182" r="7" fill="#eef6ff"/>
+        <text x="790" y="40" text-anchor="middle" class="big">B（受ける側）</text>
+        <text x="702" y="268" class="sm" style="fill:#ff5c8a">a_ext = κ·openIn·B</text>
+        <text x="702" y="290" class="sm">flux = |a_ext·v| / (Eeq·ω₀) の平均</text>
+        <text x="702" y="310" class="sm">push = a_ext の V に垂直な成分</text>
+        <g fill="none" stroke="#9bb6cf">
+          <rect x="70" y="262" width="20" height="16"/><rect x="90" y="262" width="20" height="16"/><rect x="110" y="262" width="20" height="16"/><rect x="130" y="262" width="20" height="16"/><rect x="150" y="262" width="20" height="16"/><rect x="170" y="262" width="20" height="16"/><rect x="190" y="262" width="20" height="16"/>
+        </g>
+        <rect x="110" y="262" width="20" height="16" fill="#ff5c8a" fill-opacity=".6"/>
+        <text x="70" y="300" class="sm dim">履歴 hist（8 秒分のリング）</text>
+        <text x="70" y="318" class="sm dim">塗った枠 = delay ステップ前</text>
+      </svg>
+      <figcaption>場は向きで符号が変わる（磁石と同じ）。そのため交換量は仕事率の絶対値 |a_ext·v| で測る。A→B と B→A は通過性の組み合わせが違うので、別々に測る。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="step">
+  <div class="wrap">
+    <h2>1 ステップ（dt = 1/240 秒）でやること</h2>
+    <p><code>SEVSimulation.step()</code> は毎回この順に処理する。<code>run(秒)</code> はこれを繰り返すだけ。</p>
+    <figure class="fig">
+      <svg viewBox="0 0 1000 230" role="img" aria-label="1ステップの処理順：場を集める、ループを進める、暴発の到着、関係の判定、構造生成。終わると t を dt 進めて最初に戻る。">
+        <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <g id="steps"></g>
+        <path d="M903 132 V182 H95 V136" fill="none" stroke="#9bb6cf" stroke-dasharray="5 5" marker-end="url(#ah3)"/>
+        <text x="500" y="204" text-anchor="middle" class="sm dim">t += dt、step_++ → 次のステップへ</text>
+      </svg>
+      <figcaption>場は前のステップまでの履歴から計算するので、全員の位置を同時に更新しても順番の影響が出ない。関係の判定は最初の 4 秒（warmup）は行わない。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="rel">
+  <div class="wrap">
+    <h2>関係の判定：交換量の偏りと圧力で決まる</h2>
+    <p>S の組ごとに、上の条件から順に当てはまるかを見る。flux の大きい方を hi、小さい方を lo とし、hi / lo を偏りの比とする。</p>
+    <figure class="fig">
+      <svg id="relsvg" viewBox="0 0 960 470" role="img" aria-label="関係の判定の流れ。対立の窓の中なら対立、結び付き済みなら結び付き、交換が小さければなし、偏りの比が 2.5 未満なら影響、以上なら圧力か自律の低下があれば支配、なければ偏り。右に結び付きの成立条件。">
+        <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <g id="relg"></g>
+        <rect x="690" y="20" width="250" height="250" rx="10" fill="#0a2540" stroke="#ffffff" stroke-opacity=".6"/>
+        <text x="708" y="48" class="big">結び付きの成立条件</text>
+        <text x="708" y="78" class="sm">・hi ≥ 0.02（届いている）</text>
+        <text x="708" y="100" class="sm">・釣合 lo/hi ≥ 0.4</text>
+        <text x="708" y="122" class="sm">・安定 ≥ 0.55（flux の揺らぎが小）</text>
+        <text x="708" y="144" class="sm">・両者の自律 ≥ 0.6</text>
+        <text x="708" y="166" class="sm">・対立の窓の外</text>
+        <line x1="708" y1="184" x2="922" y2="184" stroke="#1d4672"/>
+        <text x="708" y="210" class="sm">満たす状態が 5 秒続く → 結び付き</text>
+        <text x="708" y="234" class="sm">崩れた状態が 4 秒続く → 解消</text>
+        <text x="708" y="256" class="sm dim">V の向きは揃っていなくてよい</text>
+        <text x="690" y="310" class="sm dim">自律 = exp(−(周期のずれ / 0.06)²)</text>
+        <text x="690" y="332" class="sm dim">安定 = exp(−flux の相対揺らぎ / 0.15)</text>
+        <text x="690" y="354" class="sm dim">状態の切り替えは 1.5 秒続いて確定</text>
+        <text x="690" y="376" class="sm dim">（対立と結び付きは即時）</text>
+      </svg>
+      <figcaption>「偏り」は交換が一方に寄っていても受け手が自分の周期を保っている状態。受け手の V を曲げる圧力があるか、周期を上書きされて自律が下がると「支配」になる。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="burst">
+  <div class="wrap">
+    <h2>暴発・反発・反撃・対立</h2>
+    <p>V に垂直な外圧は <code>pressure</code> に溜まり（増加 12×、緩和 3 秒）、容量 <code>pressureCapacity</code> を超えると暴発する。暴発は距離 / c 後に相手へ届く。</p>
+    <figure class="fig">
+      <svg viewBox="0 0 960 300" role="img" aria-label="X が暴発し、遅れて Y に届いて Y が反発する。Y も圧力を抱えて押されていれば反撃として暴発し、それが X に届いて反発する。暴発と反発が向き合う間を対立とする。">
+        <defs><marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect x="420" y="40" width="520" height="220" rx="8" fill="#ffa05c" fill-opacity=".1"/>
+        <text x="928" y="62" text-anchor="end" style="fill:#ffa05c">対立（4 秒の窓、延長あり）</text>
+        <text x="20" y="84" class="big">X</text><text x="20" y="214" class="big">Y</text>
+        <line x1="50" y1="80" x2="940" y2="80" stroke="#1d4672"/><line x1="50" y1="210" x2="940" y2="210" stroke="#1d4672"/>
+        <path d="M60 80 L100 72 L140 60 L180 44 L210 36" fill="none" stroke="#ff5c8a" stroke-width="2"/>
+        <line x1="60" y1="40" x2="215" y2="40" stroke="#9bb6cf" stroke-dasharray="3 4"/>
+        <text x="60" y="30" class="sm dim">容量</text>
+        <text x="62" y="104" class="sm">圧力が溜まる</text>
+        <circle cx="230" cy="80" r="11" fill="#ff5c8a"/>
+        <text x="230" y="124" text-anchor="middle" class="sm" style="fill:#ff5c8a">暴発</text>
+        <text x="230" y="142" text-anchor="middle" class="sm dim">放出 ×4・速度 ×1.4</text>
+        <text x="230" y="158" text-anchor="middle" class="sm dim">圧力 ×0.2</text>
+        <line x1="242" y1="88" x2="440" y2="200" stroke="#eef6ff" marker-end="url(#ah5)"/>
+        <text x="300" y="186" class="sm">r / c 後に届く</text>
+        <circle cx="450" cy="210" r="11" fill="#8fd3ff"/>
+        <text x="450" y="244" text-anchor="middle" class="sm" style="fill:#8fd3ff">反発</text>
+        <text x="450" y="262" text-anchor="middle" class="sm dim">V を相手と逆向きへ・押し返し・一時的に硬く</text>
+        <text x="600" y="168" text-anchor="middle" class="sm">圧力 &gt; 容量の半分</text>
+        <text x="600" y="184" text-anchor="middle" class="sm">かつ相手に押されている</text>
+        <circle cx="660" cy="210" r="11" fill="#ff5c8a"/>
+        <text x="680" y="234" class="sm" style="fill:#ff5c8a">反撃（自分も暴発）</text>
+        <line x1="670" y1="202" x2="842" y2="90" stroke="#eef6ff" marker-end="url(#ah5)"/>
+        <circle cx="852" cy="80" r="11" fill="#8fd3ff"/>
+        <text x="852" y="114" text-anchor="middle" class="sm" style="fill:#8fd3ff">反発</text>
+      </svg>
+      <figcaption>受けた強さが 0.05 未満なら何も起きない。暴発のあと 3 秒は次の暴発ができない（cooldown）。対立の窓の中では結び付きの条件を満たさない。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="comp">
+  <div class="wrap">
+    <h2>構造生成：結び付きでつながった S を 1 つの複合S とみなす</h2>
+    <p>結び付いた組を辺として連結成分を取り（union-find）、2 つ以上の S を含む成分を複合S とする。結び付きがほどけて成分が変わると「分解」になる。</p>
+    <figure class="fig">
+      <svg viewBox="0 0 960 270" role="img" aria-label="S1-S2 と S2-S3 が結び付き、S4 は影響だけの関係。連結成分 S1+S2+S3 が複合S になり、E は和、V は E 重みの合成、密度は E を容量で割った値。">
+        <defs><marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <g fill="#0a2540" stroke="#8fd3ff" stroke-opacity=".6">
+          <circle cx="90" cy="100" r="34"/><circle cx="210" cy="80" r="34"/><circle cx="170" cy="200" r="34"/><circle cx="330" cy="190" r="34"/>
+        </g>
+        <line x1="124" y1="95" x2="176" y2="85" stroke="#fff" stroke-width="3"/>
+        <line x1="200" y1="113" x2="180" y2="167" stroke="#fff" stroke-width="3"/>
+        <line x1="204" y1="200" x2="296" y2="192" stroke="#8fd3ff" stroke-dasharray="5 5"/>
+        <text x="90" y="105" text-anchor="middle">S1</text><text x="210" y="85" text-anchor="middle">S2</text><text x="170" y="205" text-anchor="middle">S3</text><text x="330" y="195" text-anchor="middle">S4</text>
+        <text x="150" y="138" class="sm">結び付き</text>
+        <text x="250" y="230" class="sm" style="fill:#8fd3ff">影響</text>
+        <line x1="400" y1="140" x2="480" y2="140" stroke="#eef6ff" stroke-width="1.5" marker-end="url(#ah6)"/>
+        <circle cx="620" cy="140" r="118" fill="none" stroke="#fff" stroke-width="2"/>
+        <g fill="#0a2540" stroke="#8fd3ff" stroke-opacity=".6">
+          <circle cx="570" cy="110" r="30"/><circle cx="670" cy="95" r="30"/><circle cx="635" cy="190" r="30"/><circle cx="820" cy="200" r="30"/>
+        </g>
+        <text x="570" y="115" text-anchor="middle">S1</text><text x="670" y="100" text-anchor="middle">S2</text><text x="635" y="195" text-anchor="middle">S3</text><text x="820" y="205" text-anchor="middle">S4</text>
+        <text x="620" y="16" text-anchor="middle" class="big">複合S「1+2+3」</text>
+        <text x="760" y="70" class="sm">E = ΣE</text>
+        <text x="760" y="92" class="sm">V = E で重み付けした合成</text>
+        <text x="760" y="114" class="sm">密度 = E ÷ 容量</text>
+        <text x="760" y="136" class="sm">E1 = 合計 E の変化率</text>
+      </svg>
+      <figcaption>今の複合S は「認識」だけで、力学には作用しない（内側へ圧力をかける入れ子の支配は未実装）。半径は、全メンバーの境界を包む球に 0.3 の余白を足したもの。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="code">
+  <div class="wrap">
+    <h2>コードの構成：モデルはビューを知らない</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 960 220" role="img" aria-label="sev-model.js がモデルで、snapshot と on のイベントを通して view.js と run-model.mjs が読む。">
+        <defs><marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect x="20" y="30" width="340" height="160" rx="10" fill="#0f3157" stroke="#8fd3ff"/>
+        <text x="40" y="60" class="big">sev-model.js</text>
+        <text x="40" y="88" class="sm">DEFAULTS　全体パラメータ（28 個）</text>
+        <text x="40" y="110" class="sm">Structure　S（点・V・圧力・履歴）</text>
+        <text x="40" y="132" class="sm">SEVSimulation　step / run / 関係 / 複合S</text>
+        <text x="40" y="154" class="sm">PRESETS　pendulum・influence・genesis・conflict</text>
+        <text x="40" y="176" class="sm dim">DOM 非依存。ブラウザでも Node でも動く</text>
+        <line x1="360" y1="80" x2="590" y2="65" stroke="#eef6ff" marker-end="url(#ah7)"/>
+        <line x1="360" y1="140" x2="590" y2="155" stroke="#eef6ff" marker-end="url(#ah7)"/>
+        <text x="475" y="58" text-anchor="middle" class="sm">snapshot()・on(type)</text>
+        <text x="475" y="176" text-anchor="middle" class="sm">snapshot()・on('*')</text>
+        <text x="475" y="112" text-anchor="middle" class="sm dim">setParam() で逆向きに操作</text>
+        <rect x="600" y="30" width="340" height="70" rx="10" fill="#0f3157" stroke="#9bb6cf"/>
+        <text x="620" y="58" class="big">view.js ＋ index.html</text>
+        <text x="620" y="82" class="sm dim">Three.js r128 で 3D 描画、計器パネル</text>
+        <rect x="600" y="120" width="340" height="70" rx="10" fill="#0f3157" stroke="#9bb6cf"/>
+        <text x="620" y="148" class="big">run-model.mjs</text>
+        <text x="620" y="172" class="sm dim">Node で実行し 5 秒ごとに状態を表示</text>
+      </svg>
+      <figcaption>ビューは毎フレーム snapshot を読み、イベントをログに流すだけ。モデル側の数値や判定を変えても、ビューの修正は要らない。</figcaption>
+    </figure>
+    <p class="note">数値はすべて <code>DEFAULTS</code> の既定値。理論の記事には数式がないため、この対応はシミュレーションのための一つの解釈です。</p>
+  </div>
+</section>
+
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+/* --- 1ステップの箱 --- */
+const STEPS = [
+  ['場を集める', '遅延した双極子場', 'flux・push を測る'],
+  ['ループを進める', 'x, v を積分', 'V・圧力・周期・自律'],
+  ['暴発の到着', '届いた暴発に', '反発・反撃・対立'],
+  ['関係の判定', '組ごとに状態を決め', '結び付きのタイマー'],
+  ['構造生成', '結び付きの連結成分', '複合S の生成・分解'],
+];
+const sg = document.getElementById('steps');
+STEPS.forEach(([t, a, b], i) => {
+  const x = 10 + i * 202;
+  sg.append(el('rect', { x, y: 40, width: 170, height: 92, rx: 10, fill: '#0f3157', stroke: '#8fd3ff' }));
+  sg.append(el('text', { x: x + 85, y: 26, 'text-anchor': 'middle', class: 'sm dim' }, String(i + 1)));
+  sg.append(el('text', { x: x + 85, y: 70, 'text-anchor': 'middle', class: 'big' }, t));
+  sg.append(el('text', { x: x + 85, y: 96, 'text-anchor': 'middle', class: 'sm dim' }, a));
+  sg.append(el('text', { x: x + 85, y: 116, 'text-anchor': 'middle', class: 'sm dim' }, b));
+  if (i < 4) sg.append(el('line', { x1: x + 172, y1: 86, x2: x + 200, y2: 86, stroke: '#eef6ff', 'marker-end': 'url(#ah3)' }));
+});
+
+/* --- 関係の判定フロー --- */
+const C = { sky: '#8fd3ff', lean: '#7fa3c4', pink: '#ff5c8a', white: '#ffffff', orange: '#ffa05c', none: '#6f8fae' };
+const Q = [
+  ['t < warmup（4 秒）?', '判定しない', C.none],
+  ['対立の窓の中?', '対立', C.orange],
+  ['結び付き済み?', '結び付き', C.white],
+  ['hi < 0.02（ほぼ届かない）?', 'なし', C.none],
+  ['hi / lo < 2.5（釣り合う）?', '影響', C.sky],
+  ['push ≥ 0.03 か、受け手の自律 < 0.6?', '支配', C.pink],
+];
+const rg = document.getElementById('relg');
+Q.forEach(([q, out, col], i) => {
+  const y = 20 + i * 66;
+  rg.append(el('rect', { x: 20, y, width: 380, height: 44, rx: 8, fill: '#0a2540', stroke: '#9bb6cf' }));
+  rg.append(el('text', { x: 36, y: y + 27 }, q));
+  rg.append(el('line', { x1: 400, y1: y + 22, x2: 476, y2: y + 22, stroke: '#eef6ff', 'marker-end': 'url(#ah4)' }));
+  rg.append(el('text', { x: 438, y: y + 15, 'text-anchor': 'middle', class: 'sm dim' }, 'はい'));
+  rg.append(el('rect', { x: 480, y, width: 170, height: 44, rx: 22, fill: col, 'fill-opacity': out === '判定しない' ? 0 : 0.18, stroke: col }));
+  rg.append(el('text', { x: 565, y: y + 27, 'text-anchor': 'middle', style: `fill:${col}`, class: 'big' }, out));
+  rg.append(el('line', { x1: 210, y1: y + 44, x2: 210, y2: y + 64, stroke: '#9bb6cf', 'marker-end': 'url(#ah4)' }));
+  rg.append(el('text', { x: 218, y: y + 58, class: 'sm dim' }, 'いいえ'));
+});
+const yl = 20 + 6 * 66;
+rg.append(el('rect', { x: 480, y: yl, width: 170, height: 44, rx: 22, fill: C.lean, 'fill-opacity': 0.18, stroke: C.lean }));
+rg.append(el('text', { x: 565, y: yl + 27, 'text-anchor': 'middle', style: `fill:${C.lean}`, class: 'big' }, '偏り'));
+rg.append(el('line', { x1: 210, y1: yl, x2: 210, y2: yl + 22, stroke: '#9bb6cf' }));
+rg.append(el('line', { x1: 210, y1: yl + 22, x2: 476, y2: yl + 22, stroke: '#9bb6cf', 'marker-end': 'url(#ah4)' }));
+
+/* --- 1つの S のアニメーション（2D の簡易版） --- */
+const $ = (id) => document.getElementById(id);
+const CX = 260, CY = 220, R = 170, AMP = 85;
+const st = { ph: 0, th: Math.PI / 2, a: 1, p: 0, e2: 0, e1: 0, field: false, rig: 1, cap: 4, flash: 0 };
+const FIELD_TH = Math.PI / 2 + 1.1;            // 場の軸（V から約 63° ずれた向き）
+const W = 2 * Math.PI * 0.6;
+const at = (th, d) => [CX + Math.cos(th) * d, CY - Math.sin(th) * d];
+
+function draw() {
+  const [x1, y1] = at(st.th, 190), [x2, y2] = at(st.th, -190);
+  $('vax').setAttribute('x1', x1); $('vax').setAttribute('y1', y1); $('vax').setAttribute('x2', x2); $('vax').setAttribute('y2', y2);
+  const [vx, vy] = at(st.th, 205); $('vtx').setAttribute('x', vx - 5); $('vtx').setAttribute('y', vy + 5);
+  const tk = $('ticks'); tk.textContent = '';
+  for (const s of [1, -1]) {
+    const [px, py] = at(st.th, s * AMP), nx = -Math.sin(st.th) * 8, ny = -Math.cos(st.th) * 8;
+    tk.append(el('line', { x1: px - nx, y1: py - ny, x2: px + nx, y2: py + ny }));
+  }
+  const [ex, ey] = at(st.th, -AMP); $('eqtx').setAttribute('x', ex + 14); $('eqtx').setAttribute('y', ey + 4);
+  const d = Math.min(R - 6, AMP * st.a * Math.cos(st.ph));
+  const [px, py] = at(st.th, d);
+  $('pt').setAttribute('cx', px); $('pt').setAttribute('cy', py);
+  $('halo').setAttribute('cx', px); $('halo').setAttribute('cy', py);
+  $('xvec').setAttribute('x2', px); $('xvec').setAttribute('y2', py);
+  $('xvec').setAttribute('opacity', Math.abs(d) > 14 ? 1 : 0);
+  const [tx, ty] = at(st.th, d / 2); $('xtx').setAttribute('x', tx + 10); $('xtx').setAttribute('y', ty);
+  const [f1x, f1y] = at(FIELD_TH, 210), [f2x, f2y] = at(FIELD_TH, 140);
+  $('fieldLn').setAttribute('x1', f1x); $('fieldLn').setAttribute('y1', f1y); $('fieldLn').setAttribute('x2', f2x); $('fieldLn').setAttribute('y2', f2y);
+  $('fieldTx').setAttribute('x', f1x - 20); $('fieldTx').setAttribute('y', f1y - 10);
+  $('fieldG').setAttribute('opacity', st.field ? 1 : 0);
+  $('burstTx').setAttribute('opacity', st.flash);
+  $('rE').textContent = (st.a * st.a).toFixed(2);
+  $('rE2').textContent = st.e2.toFixed(2);
+  $('rP').textContent = st.p.toFixed(1);
+  $('rP').style.color = st.p > st.cap * 0.75 ? 'var(--pink)' : '';
+}
+
+function tick(dt) {
+  st.ph += W * dt;
+  const a0 = st.a * st.a;
+  st.a += dt * 1.2 * (1 - st.a * st.a) * st.a;      // 自己駆動で平衡へ
+  st.e1 = Math.abs(st.a * st.a - a0) / dt;
+  let ang = 0;
+  if (st.field) {
+    let diff = FIELD_TH - st.th;
+    diff = Math.atan2(Math.sin(2 * diff), Math.cos(2 * diff)) / 2;   // 軸なので向きは問わない
+    ang = diff * 2.2 / st.rig;
+    st.th += ang * dt;
+    st.p += dt * (12 * Math.abs(Math.sin(diff)) - st.p / 3);
+  } else st.p += dt * (-st.p / 3);
+  st.e2 = 0.9 * st.e2 + 0.1 * Math.abs(ang);
+  st.flash = Math.max(0, st.flash - dt);
+  if (st.p > st.cap) { st.p *= 0.2; st.a = 1.6; st.flash = 1.2; }
+}
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  tick(dt); draw();
+  requestAnimationFrame(frame);
+}
+draw();
+if (!reduce) requestAnimationFrame(frame);
+
+$('fieldBtn').addEventListener('click', () => {
+  st.field = !st.field;
+  $('fieldBtn').setAttribute('aria-pressed', st.field);
+  $('fieldBtn').textContent = st.field ? '外の場を止める' : '外の場を当てる';
+  if (!st.field) st.th = Math.PI / 2;
+  if (reduce) { for (let i = 0; i < 240; i++) tick(1 / 60); draw(); }
+});
+for (const id of ['rig', 'cap']) $(id).addEventListener('input', (e) => { st[id] = +e.target.value; $(id + 'Out').textContent = e.target.value; });
+}
+</script>
+</body>
+</html>

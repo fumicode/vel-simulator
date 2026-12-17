@@ -24,6 +24,7 @@
 | `run-model.mjs` | Node でモデル単体を動かすデモ兼スモークテスト |
 | `index.html` | ビューのマークアップと CSS。Three.js r128 を cdnjs から読む |
 | `view.js` | ビュー。`sev-model.js` を import し、描画と操作パネルを担当 |
+| `docs/model.html` | モデルの図解ページ（単体の HTML）。モデルの判定や既定値を変えたら図の数値も合わせる |
 | `vercel.json` | ビルドなしの静的配信設定 |
 | `README.md` | 利用者向け説明。理論との対応表と API はここが正 |
 

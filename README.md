@@ -9,6 +9,7 @@
 | `sev-model.js` | モデル。DOM 非依存の ES モジュール。ブラウザでも Node.js でも単体で動く |
 | `run-model.mjs` | モデル単体の実行例（Node.js） |
 | `index.html` / `view.js` | ビュー。Three.js (r128, CDN) で 3D 描画し、計器パネルからモデルを操作 |
+| `docs/model.html` | モデル図。S の内部・伝播・1ステップの処理順・関係の判定・暴発・構造生成を SVG で説明（公開版では `/docs/model`） |
 
 ## 動かし方
 
