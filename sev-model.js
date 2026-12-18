@@ -22,6 +22,10 @@
  *  暴発 / 反発 / 反撃 / 対立 … 圧力が容量を超えると暴発（強い揺れを放出）。受けた側は
  *                     反発（反転・押し返し）、余力がなければ反撃（自分も暴発）。
  *                     暴発と反発が向き合う関係を対立とする
+ *  外部入力（プローブ）… S ではない外からの作用。位置 position と強さのベクトル moment を
+ *                     外側（人の操作など）が毎フレーム書き換える。一方通行で、遅れなく届く。
+ *                     kind 'dipole' … 磁石のように双極子場を出す（S どうしの場と同じ形）
+ *                     kind 'force'  … 近くの点を moment の向きに直接押す（手で触るイメージ）
  */
 
 export const DEFAULTS = Object.freeze({
@@ -112,12 +116,21 @@ export class Structure {
     this.rigidBoost = 0;     // 反発中の一時的な硬さ
     this.crests = 0;         // 振動の山を数える（ビューの波面表示用）
     this.parent = null;      // 内包する複合S の id
+    this.inputFlux = 0;      // 外部入力から受けている交換量
     this._lastS = dot(this.x, this.V);
     this._lastCross = null;
     this._ext = [0, 0, 0];
 
     const n = Math.ceil(sim.params.historySeconds / sim.params.dt) + 2;
     this.hist = new Float32Array(n * 3);   // 放出する双極子 m(t) の履歴
+  }
+  /** 固有振動数を変える（平衡振幅の半径比は保つ） */
+  setFreq(f) {
+    const ratio = this.ampEq / this.radius;
+    this.freq = f;
+    this.omega0 = 2 * Math.PI * f;
+    this.ampEq = ratio * this.radius;
+    this.Eeq = 0.5 * (this.omega0 * this.ampEq) ** 2;
   }
   energy() { return 0.5 * dot(this.v, this.v) + 0.5 * this.omega0 ** 2 * dot(this.x, this.x); }
   get position() { return add(this.center, this.x); }
@@ -142,6 +155,7 @@ export class SEVSimulation {
     this.listeners = new Map();
     this._pendingBursts = [];
     this._nextId = 1;
+    this.probes = [];             // 外部入力
   }
 
   /* --- 構成 --- */
@@ -160,6 +174,23 @@ export class SEVSimulation {
       if (a === id || b === id) this.pairs.delete(k);
     }
   }
+  /** S の中心を動かす（関係の距離・遅延も更新する） */
+  moveStructure(id, center) {
+    const s = this.get(id);
+    if (!s) return;
+    s.center = [...center];
+    for (const p of this.pairs.values()) if (p.a === id || p.b === id) this._geom(p);
+  }
+  /** 外部入力を足す。返したオブジェクトの position・moment・active を外から書き換えて使う */
+  addProbe(o = {}) {
+    const pr = {
+      kind: o.kind ?? 'dipole', position: [...(o.position ?? [0, 0, 0])], moment: [...(o.moment ?? [0, 0, 0])],
+      strength: o.strength ?? 1, reach: o.reach ?? null, active: o.active ?? true,
+    };
+    this.probes.push(pr);
+    return pr;
+  }
+  removeProbe(pr) { this.probes = this.probes.filter((q) => q !== pr); }
   get(id) { return this._byId.get(id); }
   setParam(k, v) {
     this.params[k] = v;
@@ -239,6 +270,31 @@ export class SEVSimulation {
         const perp = sub(bn, scale(dst.V, dot(bn, dst.V)));
         p.push[key] = k * p.push[key] + (1 - k) * len(perp);
       }
+    }
+
+    // 1b) 外部入力（プローブ）：遅れなし・一方通行
+    if (this.probes.length) {
+      for (const s of S) s._inPow = 0;
+      for (const pr of this.probes) {
+        if (!pr.active) continue;
+        for (const s of S) {
+          let acc;
+          if (pr.kind === 'force') {
+            const q = len(sub(s.position, pr.position)) / (pr.reach ?? s.radius);
+            acc = scale(pr.moment, pr.strength * s.openIn * Math.exp(-q * q));
+          } else {
+            const d = sub(s.center, pr.position), rh = norm(d);
+            const denom = Math.pow(dot(d, d) + P.softening ** 2, 1.5);
+            const m = pr.moment, md = dot(m, rh);
+            acc = scale(sub(scale(rh, 3 * md), m), P.coupling * s.openIn * pr.strength / denom);
+          }
+          s._ext = add(s._ext, acc);
+          const bn = scale(acc, 1 / (s.omega0 ** 2 * s.ampEq));
+          s._align = add(s._align, scale(bn, dot(bn, s.V) >= 0 ? 1 : -1));
+          s._inPow += Math.abs(dot(acc, s.v)) / (s.Eeq * s.omega0);
+        }
+      }
+      for (const s of S) s.inputFlux = k * s.inputFlux + (1 - k) * s._inPow;
     }
 
     // 2) 各 S のループを進める
@@ -477,8 +533,9 @@ export class SEVSimulation {
         freq: s.freq, period: s.period, autonomy: s.autonomy,
         pressure: s.pressure, pressureCapacity: s.pressureCapacity,
         rigidity: s.rigidity + s.rigidBoost, openIn: s.openIn, openOut: s.openOut,
-        burst: s.burst, crests: s.crests, parent: s.parent,
+        burst: s.burst, crests: s.crests, parent: s.parent, inputFlux: s.inputFlux,
       })),
+      probes: this.probes.map((p) => ({ kind: p.kind, position: r3(p.position), moment: r3(p.moment), strength: p.strength, active: p.active })),
       relations: [...this.pairs.values()].map((p) => ({
         a: p.a, b: p.b, distance: p.r, state: p.state, dominant: p.dominant,
         fluxAB: p.flux.ab, fluxBA: p.flux.ba, balance: p.balance, stability: p.stability,
