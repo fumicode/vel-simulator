@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2つの S</title>
+<meta name="claude:search" content="SEV Loop シミュレータの、2つの動的構造体 S だけを向かい合わせて観察するページ。振動する点の揺れが場として遅れて届き、影響・偏り・支配・結び付き・対立が切り替わる様子を正面図で見る。マウスやタッチの動きを磁場や力に見立てて、自分で S を揺らせる。結合振動子・同期の実験装置のような画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#0a2540;--sea2:#0f3157;--line:#1d4672;--sky:#8fd3ff;--ink:#eef6ff;--dim:#9bb6cf;--pink:#ff5c8a;--orange:#ffa05c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+button,select,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:100vh}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+.stage{position:relative;min-height:62vh;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stage canvas.hand{cursor:crosshair}
+.stage canvas.grab{cursor:grab}.stage canvas.grabbing{cursor:grabbing}
+.hud{position:absolute;left:16px;top:14px;right:16px;pointer-events:none}
+.hud h1{font-size:clamp(24px,3vw,36px);font-weight:300;line-height:1.05;margin:0}
+.hud p{margin:4px 0 0;color:var(--dim);font-size:14px;max-width:40em}
+.hud a{pointer-events:auto;color:var(--sky)}
+.clock{position:absolute;right:16px;bottom:12px;color:var(--dim);font-variant-numeric:tabular-nums;font-size:14px}
+.hint{position:absolute;left:16px;bottom:12px;color:var(--orange);font-size:14px;pointer-events:none}
+.panel{border-left:1px solid var(--line);padding:16px;display:grid;gap:18px;align-content:start;background:var(--sea);max-height:100vh;overflow-y:auto}
+@media(max-width:900px){.panel{border-left:0;border-top:1px solid var(--line);max-height:none}}
+h2{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#0c2a4a;cursor:pointer}
+.btn:hover{border-color:var(--sky)}
+.btn[aria-pressed=true]{background:var(--sky);color:var(--sea);border-color:var(--sky);font-weight:600}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#0c2a4a;padding:0 10px;flex:1;font-size:16px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.slider{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;align-items:center;gap:8px;font-size:13px}
+.slider output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--sky);height:30px}
+.note{font-size:13px;color:var(--dim);margin:6px 0 0}
+.state{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.state b{font-size:30px;font-weight:300;line-height:1.1}
+.state span{color:var(--dim);font-size:13px}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:13px;margin-top:6px}
+.meter>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#0c2a4a;border-radius:4px;overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:var(--sky);border-radius:4px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:420px){.cards{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h3{margin:0;font-size:18px;font-weight:600}
+.card .meter{grid-template-columns:4.2em minmax(0,1fr) 3.4em}
+.card .slider{grid-template-columns:minmax(0,1fr) 2.8em;gap:0 6px;margin-top:4px}
+.card .slider label{grid-column:1/-1;color:var(--dim)}
+.scope{height:96px;position:relative}
+.scope canvas{width:100%;height:100%;display:block}
+.log{font-size:13px;max-height:180px;overflow-y:auto;display:grid;gap:2px;font-variant-numeric:tabular-nums}
+.log div{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage">
+    <canvas id="cv" aria-label="2つの S の正面図。マウスやタッチで手の入力を与えられる"></canvas>
+    <div class="hud">
+      <h1>2つの S</h1>
+      <p id="note">2つの動的構造体だけを向かい合わせて、揺れの交換を観察する。</p>
+      <p><a href="./">全体のシミュレータ</a>　<a href="./docs/model.html">モデル図</a></p>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="clock" id="clock">t = 0.0 s</div>
+  </section>
+
+  <aside class="panel">
+    <div>
+      <h2>場面</h2>
+      <div class="row">
+        <select id="scene" aria-label="場面"></select>
+        <button class="btn" id="rebuild" type="button">作り直す</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="play" type="button">一時停止</button>
+      </div>
+      <div class="slider" style="margin-top:6px"><label for="speed">再生速度</label><input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="speedOut">1×</output></div>
+    </div>
+
+    <div>
+      <h2>手の入力（マウス・タッチ）</h2>
+      <div class="seg" role="group" aria-label="手の入力の種類">
+        <button class="btn" type="button" data-mode="none" aria-pressed="true">なし</button>
+        <button class="btn" type="button" data-mode="dipole" aria-pressed="false">磁場</button>
+        <button class="btn" type="button" data-mode="force" aria-pressed="false">力</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="lockBtn" type="button" aria-pressed="false">ロック（相対入力）</button>
+      </div>
+      <div class="slider" style="margin-top:6px"><label for="gain">入力の強さ</label><input id="gain" type="range" min="0" max="4" step="0.1" value="1"><output id="gainOut">1</output></div>
+      <p class="note" id="lockNote">ロックをオンにして観測窓の S をクリックすると、カーソルが消えて手がその S に貼り付く。画面上の位置ではなくマウスの移動量だけが作用するので、端を気にせず振り続けられる。Esc で解除。</p>
+      <p class="note" id="modeNote">観測窓の上でポインタを動かすと、その動きが S に作用する。止めると作用も止まる。</p>
+    </div>
+
+    <div>
+      <h2>関係（A と B）</h2>
+      <div class="state"><b id="stName">なし</b><span id="stSub"></span></div>
+      <div id="relMeters"></div>
+    </div>
+
+    <div>
+      <h2>距離と場</h2>
+      <div id="globals"></div>
+      <p class="note" id="delayLine"></p>
+      <p class="note">観測窓で S を左右にドラッグしても距離を変えられる（手の入力が「なし」のとき）。</p>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <div>
+      <h2>振動軸 V 方向の変位（空色 A・桃色 B、10 秒）</h2>
+      <div class="scope"><canvas id="scope"></canvas></div>
+    </div>
+
+    <div>
+      <h2>出来事</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</div>
+<script type="module" src="./duo.js"></script>
+</body>
+</html>

@@ -9,6 +9,7 @@
 | `sev-model.js` | モデル。DOM 非依存の ES モジュール。ブラウザでも Node.js でも単体で動く |
 | `run-model.mjs` | モデル単体の実行例（Node.js） |
 | `index.html` / `view.js` | ビュー。Three.js (r128, CDN) で 3D 描画し、計器パネルからモデルを操作 |
+| `duo.html` / `duo.js` | 2つの S だけのビュー（2D 正面図）。マウス・タッチの動きを磁場や力として入力できる。ロック（Pointer Lock）モードでは手をクリックした S に貼り付け、マウスの移動量だけを入力にする（公開版では `/duo`） |
 | `docs/model.html` | モデル図。S の内部・伝播・1ステップの処理順・関係の判定・暴発・構造生成を SVG で説明（公開版では `/docs/model`） |
 
 ## 動かし方
@@ -39,6 +40,19 @@ sim.on('*', (e) => console.log(e));    // 暴発・反発・反撃・対立・�
 sim.run(30);                            // 30 秒進める（固定刻み dt = 1/240 s）
 const snap = sim.snapshot();            // structures / relations / composites / events の純データ
 ```
+
+外部入力（プローブ）と構成の変更：
+
+```js
+const hand = sim.addProbe({ kind: 'dipole' });   // 'dipole'＝磁石のような双極子場 / 'force'＝近くの点を直接押す
+hand.position = [x, y, z];                        // 毎フレーム外から書き換える
+hand.moment = [mx, my, mz];                       // dipole：双極子の向きと強さ / force：押す加速度
+hand.active = true;                               // false の間は作用しない
+sim.moveStructure(id, [x, y, z]);                 // S の中心を動かす（距離と遅延も更新）
+s.setFreq(0.7);                                   // 固有振動数を変える（Eeq も更新）
+```
+
+プローブの作用は遅れなしの一方通行（プローブは場を受けない）。受けた S への交換量は `inputFlux` として `snapshot()` に出る。プローブがなければ計算結果は従来と同じ。
 
 `addStructure` の主なオプション：`center` 中心、`radius` 境界半径、`freq` 固有振動数(Hz)、`amplitude` 平衡振幅（半径比）、`V` 振動軸、`rigidity` V の定まり、`openIn` / `openOut` 通過性、`pressureCapacity` 圧力の容量、`phase` 初期位相。全体パラメータは `DEFAULTS` を参照（`sim.setParam(key, value)` で実行中に変更可）。
 
