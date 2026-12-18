@@ -25,6 +25,7 @@
 | `index.html` | ビューのマークアップと CSS。Three.js r128 を cdnjs から読む |
 | `view.js` | ビュー。`sev-model.js` を import し、描画と操作パネルを担当 |
 | `duo.html` / `duo.js` | 2つの S だけのビュー（Canvas 2D の x-y 正面図、Three.js なし）。手の入力をプローブとしてモデルに渡す |
+| `lp.html` | 理論の作者（たーじむーん さん）に宛てた考察ページ。`sev-model.js` を import して二つの S を動かす。専門用語を避けた平易な文言にする。実験結果の数値を変えたら本文も合わせる |
 | `docs/model.html` | モデルの図解ページ（単体の HTML）。モデルの判定や既定値を変えたら図の数値も合わせる |
 | `vercel.json` | ビルドなしの静的配信設定 |
 | `README.md` | 利用者向け説明。理論との対応表と API はここが正 |

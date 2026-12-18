@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二つの S のシミュレーション</title>
+<meta name="claude:search" content="汎用VEL理論の動的構造体 S を「揺れ続ける点」として動かす、シミュレーション付きの考察ページ。ブラウザの中で二つの S が揺らし合い、影響・支配・結び付き・対立の場面を切り替えて見られる。点をドラッグして手で揺らすこともできる。読み物と動くデモを組み合わせた、理論の試作レポート。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbfaf7,#121317);--ink:light-dark(#17181c,#ecebe6);--sub:light-dark(#5b5d66,#a6a8b0);
+  --line:light-dark(#dcdad3,#2c2e35);--panel:light-dark(#ffffff,#1a1c21);
+  --a:light-dark(#d9482b,#ff7a5c);--b:light-dark(#2457c5,#7ea6ff);--hi:light-dark(#f1ede4,#20232a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.8 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:800;line-height:1.25;margin:0}
+h1{font-size:clamp(32px,5.2vw,52px);letter-spacing:.01em}
+h2{font-size:clamp(26px,3.6vw,36px);margin-bottom:.6em}
+h3{font-size:20px;font-weight:600;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:40em}
+a{color:var(--b)}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin-inline:auto}
+.to{color:var(--sub);margin-bottom:14px}
+.lede{font-size:17.5px;margin-top:18px}
+.a{color:var(--a);font-weight:700}.b{color:var(--b);font-weight:700}
+
+/* 再生 */
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+.view{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+#cv{display:block;width:100%;aspect-ratio:16/9;touch-action:none;cursor:grab}
+#cv.drag{cursor:grabbing}
+#strip{display:block;width:100%;height:86px;border-top:1px solid var(--line)}
+.hint{position:absolute;left:14px;bottom:96px;font-size:13px;color:var(--sub);pointer-events:none}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.state{font-family:"Shippori Mincho B1",serif;font-size:30px;font-weight:800;line-height:1.2;margin:6px 0 4px}
+.say{color:var(--ink);min-height:3.6em}
+.note{color:var(--sub);font-size:15px}
+.meter{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar{height:10px;border-radius:5px;background:var(--hi);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;transition:width .3s}
+.log{font-size:14px;color:var(--sub);margin-top:10px;min-height:4.8em}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ctrl .row span{font-size:14px;color:var(--sub);margin-right:4px}
+
+/* 作り方 */
+.how{background:var(--hi)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:8px}
+.three svg{width:100%;max-width:220px;height:auto;display:block;margin-bottom:10px}
+.three p{font-size:16px}
+
+/* 見えたこと */
+.finds{display:grid;gap:44px;margin-top:10px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center;border-top:1px solid var(--line);padding-top:28px}
+.big{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:clamp(40px,6vw,64px);line-height:1;color:var(--a)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.steps div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.steps b{display:block;font-family:"Shippori Mincho B1",serif;font-size:19px}
+.steps span{font-size:13.5px;color:var(--sub);line-height:1.6;display:block}
+.hbars div{display:grid;grid-template-columns:9em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14.5px;margin:8px 0}
+.hbars i{display:block;height:16px;border-radius:4px;background:var(--b)}
+.hbars em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+
+/* 問い */
+.ask{background:var(--ink);color:var(--bg)}
+.ask h2{color:var(--bg)}
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px;margin-top:10px}
+.qs div{border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);padding-top:16px}
+.qs h3{color:var(--bg)}
+.qs p{color:color-mix(in srgb,var(--bg) 78%,transparent);font-size:16px}
+footer{color:var(--sub);font-size:14.5px}
+footer p{max-width:none}
+
+@media(max-width:860px){.stage,.find,.qs{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}.three svg{max-width:180px}}
+@media(max-width:520px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.meter{grid-template-columns:6.5em minmax(0,1fr) 2.6em}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+  <p class="to">たーじむーん さんへ ― 汎用VEL理論を、動くかたちにしてみた報告です</p>
+  <h1>二つの S は、リズムで関わり合う</h1>
+  <p class="lede">理論の S（動的構造体）を「ある範囲の中で揺れ続ける点」として作り、二つを向かい合わせました。片方の揺れは磁石の力のように相手へ届き、相手を揺らします。下の画面は、その計算をこのページの中で実際に動かしているものです。点をドラッグすると、手で揺らすこともできます。</p>
+
+  <div class="stage">
+    <div class="view">
+      <canvas id="cv" aria-label="二つの S が揺れている様子"></canvas>
+      <div class="hint" id="hint">点をドラッグすると、手で揺らせます</div>
+      <canvas id="strip" aria-label="二つの揺れの記録"></canvas>
+    </div>
+    <div>
+      <div class="tabs" id="tabs" role="group" aria-label="場面"></div>
+      <div class="note" id="sceneNote"></div>
+      <div class="state" id="state">―</div>
+      <div class="say" id="say"></div>
+      <div class="meter"><span class="a">A</span> のリズム<div class="bar"><i id="mA" style="background:var(--a)"></i></div><span id="tA"></span></div>
+      <div class="meter"><span class="b">B</span> のリズム<div class="bar"><i id="mB" style="background:var(--b)"></i></div><span id="tB"></span></div>
+      <div class="note">バーの長さは「自分のリズムをどれだけ保っているか」。短いほど、相手（や手）にリズムを合わせさせられています。</div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="ctrl">
+        <div class="row" role="group" aria-label="再生の速さ"><span>速さ</span>
+          <button id="sp1">ふつう</button><button id="sp4">4 倍</button><button id="rs">最初から</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</header>
+
+<section class="band how">
+<div class="wrap">
+  <h2>どう作ったか</h2>
+  <p>記事には数式がないので、理論の言葉を、揺れる点の動きに読み替えました。この読み替えは私たちの解釈です。</p>
+  <div class="three">
+    <div>
+      <svg viewBox="0 0 200 120" aria-hidden="true"><circle cx="100" cy="60" r="46" fill="none" stroke="var(--sub)" stroke-dasharray="4 4"/><line x1="100" y1="10" x2="100" y2="110" stroke="var(--line)" stroke-width="2"/><circle cx="100" cy="38" r="9" fill="var(--a)"/><path d="M118 30 q10 10 0 22" fill="none" stroke="var(--a)" stroke-width="2"/></svg>
+      <h3>S は、境界の中で揺れる点</h3>
+      <p>点はいつも揺れていて、揺れの大きさを一定に保とうとします。乱されても元の揺れに戻る、この自己維持をループ L と見なしました。揺れる向きが V、揺れの回数（リズム）がその S の個性です。</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 200 120" aria-hidden="true"><circle cx="40" cy="60" r="8" fill="var(--a)"/><circle cx="40" cy="60" r="24" fill="none" stroke="var(--a)" opacity=".6"/><circle cx="40" cy="60" r="44" fill="none" stroke="var(--a)" opacity=".35"/><circle cx="40" cy="60" r="66" fill="none" stroke="var(--a)" opacity=".18"/><circle cx="160" cy="60" r="8" fill="var(--b)"/></svg>
+      <h3>揺れは、磁石のように届く</h3>
+      <p>揺れている点を小さな磁石に見立て、その力が波のように広がって相手を揺らします。境界の開き具合（通過性）で、揺れの出しやすさ・受け取りやすさが変わります。</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 200 120" aria-hidden="true"><path d="M10 40 q20 -30 40 0 t40 0 t40 0 t40 0 t20 0" fill="none" stroke="var(--a)" stroke-width="2.5"/><path d="M10 84 q20 -30 40 0 t40 0 t40 0 t40 0 t20 0" fill="none" stroke="var(--b)" stroke-width="2.5"/></svg>
+      <h3>関係は、揺れ方から読む</h3>
+      <p>どれだけ揺らし合っているか、それが釣り合っているか、それぞれが自分のリズムを保っているかを見て、影響・偏り・支配・結び付き・対立を判定します。結び付いた二つは、ひとつのまとまり（複合S）として扱います。</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>見えたこと</h2>
+  <p>場面ごとの観察と、条件を少しずつ変えて約 250 通り走らせた実験から、目立ったことを六つ挙げます。</p>
+  <div class="finds">
+    <div class="find">
+      <div>
+        <h3>1. 関係の多くは「リズムの合わせ合い」として現れる</h3>
+        <p>四つの関係は、二つのリズムがどう関わるかの違いとして、ひと続きに並びました。リズムが合わないまま揺らし合うのが影響、片方が合わせさせられるのが支配、互いに合わせて揃うのが結び付き、揃うまでのぶつかり合いが対立です。</p>
+      </div>
+      <div class="steps">
+        <div><b>影響</b><span>合わないまま、揺らし合う</span></div>
+        <div><b>支配</b><span>片方が、相手のリズムに合わせさせられる</span></div>
+        <div><b>結び付き</b><span>互いに合わせて、揃う</span></div>
+        <div><b>対立</b><span>揃うまで、ぶつかり合う</span></div>
+      </div>
+    </div>
+    <div class="find">
+      <div>
+        <h3>2. リズムが揃うのは、もともと近いときだけ</h3>
+        <p>片方のリズムを少しずつ変えていくと、揺れの回数が約 2% 違うだけで、もう揃いきらなくなりました。揃わない二つは、近づいたり離れたりする「うなり」を繰り返しながら、それぞれのリズムを保ちます。</p>
+      </div>
+      <div><div class="big">約 2%</div><p class="note">揃うことのできる、リズムの差の上限（今の設定、距離 5.2 のとき）</p></div>
+    </div>
+    <div class="find">
+      <div>
+        <h3>3. 支配は、なりきらない</h3>
+        <p>A を「よく出し、受けにくい」、B を「出しにくく、よく受ける」へと差をつけていくと、B は A のリズムに引っ張られていきます。それでも B は自分のリズムを半分近く保ち、40 秒あまりごとに支配が外れては、また支配される、を繰り返しました。</p>
+      </div>
+      <div class="hbars" aria-label="B が自分のリズムを保っている度合い">
+        <div><span>差なし</span><i style="width:98%"></i><em>98%</em></div>
+        <div><span>差を半分</span><i style="width:90%"></i><em>90%</em></div>
+        <div><span>差を最大</span><i style="width:47%"></i><em>47%</em></div>
+      </div>
+    </div>
+    <div class="find">
+      <div>
+        <h3>4. 向きが直角だと、関わりがなかなか始まらない</h3>
+        <p>揺れる向き V が互いに直角だと、相手の揺れが自分の揺れにほとんど効きません。並び方によっては、時間をかけて向きが揃ってから結び付きまで進みましたが、2 分たっても何も起きない並び方もありました。向きが合うことが、関係の入口になっています。</p>
+      </div>
+      <div class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div><b>向きが揃っている</b><span>40 秒ほどで結び付き</span></div>
+        <div><b>直角（片方が二つを結ぶ線の向き）</b><span>向きが揃うのに 1 分 45 秒、その後に結び付き</span></div>
+        <div><b>直角（どちらも線と垂直）</b><span>2 分たっても関係なし</span></div>
+      </div>
+    </div>
+    <div class="find">
+      <div>
+        <h3>5. 手でも、S のリズムを奪える</h3>
+        <p>点を手で押すように揺すると、S のリズムを手のリズムに合わせさせられました。うまくいくのは、S のリズムに近いか、少しだけ速いテンポで揺すったとき。かけ離れたテンポでは、S は手を無視して自分のリズムに戻ります。上の画面で試せます。</p>
+      </div>
+      <div><div class="big">0.9〜1.3 倍</div><p class="note">ふつうの強さで手のリズムに合わせさせられた範囲（S の固有のリズムを 1 としたとき）</p></div>
+    </div>
+    <div class="find">
+      <div>
+        <h3>6. 見る時間の長さで、関係の名前が変わる</h3>
+        <p>やり取りを何秒ぶん均して見るかを変えると、結び付きと判定されるまでの時間が大きく変わりました。均す時間を長くすると、リズムが揃っていない二つまで「結び付き」と判定されることがありました。</p>
+      </div>
+      <div class="hbars" aria-label="均す時間と、結び付きと判定されるまでの時間">
+        <div><span>0.5 秒で均す</span><i style="width:100%"></i><em>109 秒</em></div>
+        <div><span>1 秒で均す</span><i style="width:28%"></i><em>31 秒</em></div>
+        <div><span>2 秒で均す</span><i style="width:39%"></i><em>43 秒</em></div>
+        <div><span>4 秒で均す</span><i style="width:80%"></i><em>87 秒</em></div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band ask">
+<div class="wrap">
+  <h2>考察と、お聞きしたいこと</h2>
+  <p style="color:color-mix(in srgb,var(--bg) 78%,transparent)">動かしてみて、理論の側で確かめたくなった点です。どれも、答えによって次に作るものが変わります。</p>
+  <div class="qs">
+    <div>
+      <h3>支配は、定着するものでしょうか</h3>
+      <p>今の S は、放っておけば必ず自分のリズムに戻ります。そのため支配は「なりきらない」し、手を離せば元通りです。長く関わるうちに S 自体のリズムが相手に寄っていく仕組みを入れれば、支配の定着や、記事の事例（ヘレン・ケラーや野生児）のような変化を扱えそうです。</p>
+    </div>
+    <div>
+      <h3>支配は「リズムの上書き」と考えてよいですか</h3>
+      <p>今はやり取りの量の偏りで支配を判定していて、リズムを奪われた側が「優位」に見えてしまう場面がありました。誰のリズムに揃ったかで判定し直すと、見た目の印象とも合います。</p>
+    </div>
+    <div>
+      <h3>揺れが届くのに時間がかかる必要はありますか</h3>
+      <p>物理の磁石にならって、揺れは距離に応じて少し遅れて届くようにしました。これは記事にない要素で、外しても主な振る舞いは変わりませんでした。理論として要らなければ外して、モデルを単純にします。</p>
+    </div>
+    <div>
+      <h3>「観測の枠」は理論の本質ですか</h3>
+      <p>見る時間の長さで関係の名前が変わるのは、ふつうは判定の欠点です。でも、関係が見方によって変わることを理論が述べているなら、むしろ画面で枠を動かせるようにして、そのこと自体を見せたいと考えています。</p>
+    </div>
+    <div>
+      <h3>V の向きは、関係の入口ですか</h3>
+      <p>向きが直角だと関わりがなかなか始まらない、という結果が出ました。理論の V の意味と合っているか、ずれているかを伺いたいです。</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+  <p>理論の原文：<a href="https://note.com/tarabana/n/nb567ab88ef33">汎用VEL理論（note）</a>　／　シミュレータ全体：<a href="https://vel-simulator.vercel.app/">vel-simulator.vercel.app</a></p>
+  <p>記事に数式や伝わり方の決まりはないため、揺れる点への読み替えと数値の設定は、このシミュレーションの解釈です。数値はこの設定で計算した結果で、設定を変えると変わります。</p>
+</div>
+</footer>
+
+<script type="module">
+import { SEVSimulation } from './sev-model.js';
+{
+const $ = (id) => document.getElementById(id);
+const SCENES = {
+  sym: { tab: '影響', d: 5.2, speed: 1,
+    note: '開き具合が同じ二つ。リズムが少しだけ違う（A 0.55・B 0.60 回/秒）。',
+    a: { freq: 0.55, V: [0, 1, 0], phase: 0 }, b: { freq: 0.6, V: [0, 1, 0.3], phase: 1.2 } },
+  asym: { tab: '支配', d: 5.2, speed: 1,
+    note: 'A はよく出し、受けにくい。B は出しにくく、よく受ける。',
+    a: { freq: 0.55, V: [0, 1, 0], phase: 0, openOut: 1.6, openIn: 0.2, rigidity: 4 },
+    b: { freq: 0.6, V: [0, 1, 0.3], phase: 1.2, openOut: 0.2, openIn: 1.6 } },
+  bond: { tab: '結び付き', d: 5.2, speed: 4,
+    note: '同じリズムの二つ。揃うまでに 40 秒ほどかかるので、4 倍の速さで始めます。',
+    a: { freq: 0.6, V: [0, 1, 0], phase: 0 }, b: { freq: 0.6, V: [0, 1, 0], phase: 1.5 } },
+  conflict: { tab: '対立', d: 3.8, speed: 1,
+    note: '揺れる向きが直角にずれた、硬くて溜め込めない二つを近づける。最初の数秒に注目。',
+    a: { freq: 0.55, V: [0, 1, 0], openOut: 1.8, openIn: 1.2, rigidity: 8, pressureCapacity: 1.2 },
+    b: { freq: 0.7, V: [1, 0, 0], openOut: 1.8, openIn: 1.2, rigidity: 8, pressureCapacity: 1.2 } },
+};
+const SAY = {
+  'なし': () => 'まだ関わりは見えていません。',
+  '影響': () => '揺らし合っていますが、どちらも自分のリズムを保っています。',
+  '偏り': (d) => (d ? `やり取りが ${d} の側に偏っています。` : 'やり取りが片方に偏っています。'),
+  '支配': (d, o) => `${d} が ${o} のリズムを上書きしています。`,
+  '結び付き': () => '釣り合ったやり取りが続き、ひとつのまとまり（複合S）になりました。',
+  '対立': () => '暴発と反撃がぶつかり合っています。',
+};
+const EV = {
+  '暴発': (e, n) => `${n(e.a)} が溜まった圧を一気に放った（暴発）`,
+  '反撃': (e, n) => `${n(e.a)} が押し返した（反撃）`,
+  '反発': (e, n) => `${n(e.a)} が暴発を受けて身構えた（反発）`,
+  '対立': (e, n) => `${n(e.a)} と ${n(e.b)} が対立した`,
+  '支配': (e, n) => `${n(e.a)} が ${n(e.b)} を支配し始めた`,
+  '支配解除': (e, n) => `${n(e.a)} の支配が外れた`,
+  '結び付き': () => 'A と B が結び付いた',
+  '解消': () => '結び付きがほどけた',
+  '構造生成': () => '二つがひとつのまとまり（複合S）になった',
+  '分解': () => 'まとまりが元の二つに戻った',
+};
+
+const st = { scene: 'sym', speed: 1 };
+let sim, A, B, waves, trailA, trailB, buf, seen, logs, probe, drag;
+const cv = $('cv'), cx = cv.getContext('2d'), sc = $('strip'), sx = sc.getContext('2d');
+
+function build() {
+  const S = SCENES[st.scene];
+  sim = new SEVSimulation({ seed: 3 });
+  A = sim.addStructure({ label: 'A', center: [-S.d / 2, 0, 0], ...S.a });
+  B = sim.addStructure({ label: 'B', center: [S.d / 2, 0, 0], ...S.b });
+  waves = []; trailA = []; trailB = []; buf = []; logs = []; seen = { [A.id]: A.crests, [B.id]: B.crests };
+  probe = null; drag = null;
+  const name = (id) => (id === A.id ? 'A' : 'B');
+  sim.on('*', (e) => {
+    const f = EV[e.type];
+    if (!f) return;
+    logs.unshift(`${e.t.toFixed(1)} 秒　${f(e, name)}`);
+    logs.length = Math.min(logs.length, 3);
+    $('log').replaceChildren(...logs.map((l) => Object.assign(document.createElement('div'), { textContent: l })));
+  });
+  $('log').textContent = '';
+  $('sceneNote').textContent = S.note;
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-pressed', b.dataset.k === st.scene);
+}
+function setSpeed(v) {
+  st.speed = v;
+  $('sp1').setAttribute('aria-pressed', v === 1); $('sp4').setAttribute('aria-pressed', v === 4);
+}
+
+$('tabs').innerHTML = Object.entries(SCENES).map(([k, s]) => `<button data-k="${k}">${s.tab}</button>`).join('');
+$('tabs').addEventListener('click', (e) => {
+  const k = e.target.closest('button')?.dataset.k;
+  if (!k) return;
+  st.scene = k; setSpeed(SCENES[k].speed); build();
+});
+$('sp1').onclick = () => setSpeed(1);
+$('sp4').onclick = () => setSpeed(4);
+$('rs').onclick = () => build();
+
+/* 画面と世界の対応 */
+let W = 0, H = 0, k = 1, ox = 0, oy = 0, dpr = 1;
+function fit() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  for (const c of [cv, sc]) { c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr; }
+  W = cv.clientWidth; H = cv.clientHeight;
+  const S = SCENES[st.scene], spanX = S.d + 4.6, spanY = 4.2;
+  k = Math.min(W / spanX, H / spanY); ox = W / 2; oy = H / 2;
+}
+const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(sc);
+const P = (p) => [ox + p[0] * k, oy - p[1] * k];
+const toWorld = (px, py) => [(px - ox) / k, -(py - oy) / k, 0];
+
+/* 手で揺らす（力の入力） */
+cv.addEventListener('pointerdown', (e) => {
+  try { cv.setPointerCapture(e.pointerId); } catch {} cv.classList.add('drag');
+  const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
+  drag = { w, vx: 0, vy: 0, t: performance.now() };
+  probe = sim.addProbe({ kind: 'force', position: w });
+  $('hint').textContent = '揺すっています。S のリズムに近いテンポで揺すると、リズムを奪えます';
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top), now = performance.now();
+  const dt = Math.max(1, now - drag.t) / 1000, a = Math.min(1, dt / 0.06);
+  drag.vx += ((w[0] - drag.w[0]) / dt - drag.vx) * a; drag.vy += ((w[1] - drag.w[1]) / dt - drag.vy) * a;
+  drag.w = w; drag.t = now;
+});
+const end = () => {
+  if (probe) sim.removeProbe(probe);
+  probe = null; drag = null; cv.classList.remove('drag');
+  $('hint').textContent = '点をドラッグすると、手で揺らせます';
+};
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+/* 描画 */
+const probeEl = document.createElement('i'); probeEl.hidden = true; document.body.append(probeEl);
+const resolve = (v) => { probeEl.style.color = `var(${v})`; return getComputedStyle(probeEl).color; };
+let colCache = null, colKey = '';
+const col = () => {
+  const key = (document.documentElement.dataset.theme ?? '') + matchMedia('(prefers-color-scheme: dark)').matches;
+  if (!colCache || key !== colKey) { colKey = key; colCache = { a: resolve('--a'), b: resolve('--b'), sub: resolve('--sub'), line: resolve('--line'), ink: resolve('--ink') }; }
+  return colCache;
+};
+function drawS(s, c, trail, C) {
+  const [x, y] = P(s.center), R = s.radius * k;
+  cx.lineWidth = 1.5; cx.setLineDash([5, 5]); cx.strokeStyle = C.line;
+  cx.beginPath(); cx.arc(x, y, R, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]);
+  cx.globalAlpha = 0.35; cx.strokeStyle = c; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(x - s.V[0] * R, y + s.V[1] * R); cx.lineTo(x + s.V[0] * R, y - s.V[1] * R); cx.stroke();
+  cx.globalAlpha = 1;
+  for (let i = 1; i < trail.length; i++) {
+    cx.globalAlpha = (i / trail.length) * 0.6; cx.strokeStyle = c; cx.lineWidth = 3;
+    cx.beginPath(); cx.moveTo(...P(trail[i - 1])); cx.lineTo(...P(trail[i])); cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  const [px, py] = P(s.position);
+  if (s.burst > 0.05) { cx.globalAlpha = Math.min(0.5, s.burst / 4); cx.fillStyle = c; cx.beginPath(); cx.arc(px, py, 22, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1; }
+  cx.fillStyle = c; cx.beginPath(); cx.arc(px, py, 9, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = c; cx.font = '700 15px "Zen Kaku Gothic New",sans-serif'; cx.textAlign = 'center';
+  cx.fillText(s.label, x, y - R - 10);
+}
+function draw(snap) {
+  const C = col();
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  for (const w of waves) {
+    const r = (sim.t - w.t) * sim.params.propagationSpeed * k;
+    cx.globalAlpha = Math.max(0, 0.35 * (1 - r / (W * 0.8))); cx.strokeStyle = w.c; cx.lineWidth = 1.5;
+    cx.beginPath(); cx.arc(w.x, w.y, r, 0, Math.PI * 2); cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  if (snap.composites.length) {
+    const [x1, y1] = P(A.center), [x2] = P(B.center), R = A.radius * k + 34;
+    cx.setLineDash([8, 6]); cx.strokeStyle = C.ink; cx.lineWidth = 1.5;
+    cx.beginPath(); cx.roundRect(x1 - R, y1 - R, x2 - x1 + 2 * R, 2 * R, R); cx.stroke(); cx.setLineDash([]);
+    cx.fillStyle = C.ink; cx.font = '500 13px "Zen Kaku Gothic New",sans-serif'; cx.textAlign = 'center';
+    cx.fillText('複合S', (x1 + x2) / 2, y1 + R - 8);
+  }
+  drawS(A, C.a, trailA, C); drawS(B, C.b, trailB, C);
+  if (drag) { const [hx, hy] = P(drag.w); cx.strokeStyle = C.ink; cx.lineWidth = 2; cx.beginPath(); cx.arc(hx, hy, 14, 0, Math.PI * 2); cx.stroke(); }
+
+  /* 二つの揺れ */
+  const w2 = sc.clientWidth, h2 = sc.clientHeight;
+  sx.setTransform(dpr, 0, 0, dpr, 0, 0); sx.clearRect(0, 0, w2, h2);
+  sx.fillStyle = C.sub; sx.font = '13px "Zen Kaku Gothic New",sans-serif'; sx.textAlign = 'left';
+  sx.fillText('二つの揺れ（直近 12 秒）', 12, 18);
+  const T = 12, t1 = sim.t;
+  for (const [key, c] of [['a', C.a], ['b', C.b]]) {
+    sx.strokeStyle = c; sx.lineWidth = 2; sx.beginPath();
+    let first = true;
+    for (const p of buf) {
+      const x = w2 - ((t1 - p.t) / T) * w2, y = h2 / 2 + 10 - (key === 'a' ? p.a : p.b) * (h2 / 2 - 18);
+      if (first) { sx.moveTo(x, y); first = false; } else sx.lineTo(x, y);
+    }
+    sx.stroke();
+  }
+}
+
+/* 状態の表示 */
+function show(snap) {
+  const rel = snap.relations[0];
+  const name = (id) => (id === A.id ? 'A' : 'B');
+  const state = sim.t < sim.params.warmup ? 'なし' : rel.state;
+  const d = rel.dominant ? name(rel.dominant) : '';
+  const o = rel.dominant ? (rel.dominant === A.id ? 'B' : 'A') : '';
+  $('state').textContent = sim.t < sim.params.warmup ? '様子を見ています' : state;
+  $('say').textContent = (SAY[state] ?? SAY['なし'])(d, o);
+  for (const [s, m, t] of [[A, 'mA', 'tA'], [B, 'mB', 'tB']]) {
+    const v = Math.round(s.autonomy * 100);
+    $(m).style.width = `${v}%`; $(t).textContent = `${v}%`;
+  }
+}
+
+/* 進める */
+let last = performance.now(), frame = 0;
+function loop(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  if (drag && probe) {
+    probe.position = drag.w;
+    const g = 1 / st.speed;
+    probe.moment = [drag.vx * g, drag.vy * g, 0];
+    if (performance.now() - drag.t > 80) { drag.vx *= 0.8; drag.vy *= 0.8; }
+  }
+  const n = Math.min(600, Math.round((real * st.speed) / sim.params.dt));
+  for (let i = 0; i < n; i++) {
+    sim.step();
+    if (i % 8 === 0) {
+      const amp = (s) => (s.x[0] * s.V[0] + s.x[1] * s.V[1] + s.x[2] * s.V[2]) / s.ampEq / 1.6;
+      buf.push({ t: sim.t, a: Math.max(-1, Math.min(1, amp(A))), b: Math.max(-1, Math.min(1, amp(B))) });
+    }
+    for (const s of [A, B]) if (s.crests !== seen[s.id]) {
+      seen[s.id] = s.crests;
+      const [x, y] = P(s.center);
+      waves.push({ x, y, t: sim.t, c: s === A ? col().a : col().b });
+    }
+  }
+  while (buf.length && sim.t - buf[0].t > 12) buf.shift();
+  waves = waves.filter((w) => (sim.t - w.t) * sim.params.propagationSpeed < 14);
+  for (const [s, tr] of [[A, trailA], [B, trailB]]) { tr.push(s.position); if (tr.length > 40) tr.shift(); }
+  const snap = sim.snapshot();
+  draw(snap);
+  if (++frame % 6 === 0) show(snap);
+  requestAnimationFrame(loop);
+}
+
+const h = window.claude?.hot;
+const start = (d) => {
+  if (d?.scene && SCENES[d.scene]) st.scene = d.scene;
+  setSpeed(d?.speed ?? SCENES[st.scene].speed);
+  build(); fit(); show(sim.snapshot());
+  requestAnimationFrame((t) => { last = t; loop(t); });
+};
+h?.snapshot(() => ({ scene: st.scene, speed: st.speed }));
+h ? h.ready(start) : start(h?.data ?? {});
+}
+</script>
+</body>
+</html>
